@@ -99,6 +99,13 @@
   .seg button.active{background:var(--surface-2); color:var(--fg);}
   .st-photo{flex:none; width:58px; height:58px; border-radius:12px; border:1px solid var(--line); background:#000 center/cover no-repeat; position:relative; padding:0;}
   .st-photo span{position:absolute; right:-6px; bottom:-6px; width:24px; height:24px; border-radius:50%; background:var(--surface-2); border:1px solid var(--line); font-size:12px; display:flex; align-items:center; justify-content:center;}
+  .ord-row{display:grid; grid-template-columns:28px 1fr auto auto; align-items:center; gap:8px; padding:8px 0; border-bottom:1px solid var(--line);}
+  .ord-row:last-child{border-bottom:0;}
+  .ord-row .n{font-family:'IBM Plex Mono',monospace; color:var(--fg-soft); text-align:right;}
+  .ord-row .mv{display:flex; gap:4px;}
+  .ord-row .mv button{width:38px; height:38px; border-radius:10px; border:1px solid var(--line); background:var(--surface-2); color:var(--fg); font-size:16px;}
+  .ord-row .mv button:disabled{opacity:.3;}
+  .ord-row.off .nm{opacity:.45;}
   .ia-grid{display:grid; grid-template-columns:repeat(3,1fr); gap:6px; margin-bottom:12px;}
   .ia-grid button{aspect-ratio:1; border-radius:10px; border:1px solid var(--line); background:#000 center/cover no-repeat; padding:0;}
   .ia-wait{display:flex; align-items:center; gap:12px; padding:18px; border:1px dashed var(--line); border-radius:14px; margin-bottom:12px;}
@@ -247,7 +254,7 @@
 
     <!-- STOCK -->
     <section data-view="stock" hidden>
-      <div class="row" style="flex-wrap:wrap; gap:8px;"><h2>Stock</h2><div class="row" style="gap:8px; flex-wrap:wrap; justify-content:flex-end;"><button class="btn ghost" id="ia-studio">✨ IA</button><button class="btn ghost" id="edit-promos">🏷 Promos</button><button class="btn ghost" id="edit-sheets">📋 Fiches</button><button class="btn ghost" id="edit-menu">🗒 Menu</button><button class="btn primary" id="add-variety">+ Variété</button></div></div>
+      <div class="row" style="flex-wrap:wrap; gap:8px;"><h2>Stock</h2><div class="row" style="gap:8px; flex-wrap:wrap; justify-content:flex-end;"><button class="btn ghost" id="edit-actu">📣 Actu</button><button class="btn ghost" id="ia-studio">✨ IA</button><button class="btn ghost" id="edit-order">↕️ Ordre</button><button class="btn ghost" id="edit-promos">🏷 Promos</button><button class="btn ghost" id="edit-sheets">📋 Fiches</button><button class="btn ghost" id="edit-menu">🗒 Menu</button><button class="btn primary" id="add-variety">+ Variété</button></div></div>
       <p class="muted" id="stock-value" style="margin:-4px 0 10px;"></p>
       <div id="stock-list"></div>
       <div class="label">Derniers mouvements</div>
@@ -698,11 +705,11 @@ function photoOf(pid){
   const p = products.find(x => x.id === pid); return p && p.category === 'resine' ? '/premium/resine-1.jpg' : '/premium/fleur-1.jpg';
 }
 // Réduit la photo (1400 px max, JPEG) pour un site rapide
-function shrinkImage(file){
+function shrinkImage(file, max = 1400){
   return new Promise((ok, ko) => {
     const img = new Image(), url = URL.createObjectURL(file);
     img.onload = () => {
-      const max = 1400, k = Math.min(1, max / Math.max(img.width, img.height));
+      const k = Math.min(1, max / Math.max(img.width, img.height));
       const c = document.createElement('canvas'); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
       c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(url);
       c.toBlob(b => b ? ok(b) : ko(new Error('conversion')), 'image/jpeg', 0.85);
@@ -753,6 +760,81 @@ function photoSheet(p){
   });
 }
 
+
+
+/* ---------- 📣 Actualité : affiche montrée aux clients à l'arrivée sur le site ---------- */
+$('edit-actu').addEventListener('click', async () => {
+  const { data, error } = await sb.from('actualite').select('*').eq('id', 1).maybeSingle();
+  if(error){ toast('Lance d\'abord actualite-setup.sql dans Supabase', true); return; }
+  const a = data || { active: false, image_url: null, titre: '', bouton: 'Voir le catalogue', fin: null };
+  const abs = (u) => u && u.startsWith('/') ? 'https://smokhousecbd.fr' + u : u;
+  let blob = null;
+  openSheet(`<h3>📣 Actualité du site</h3>
+    <p class="muted" style="margin-bottom:12px;">L'image s'affiche en grand quand un client arrive sur le site (une fois par visite). Il peut la revoir avec le bouton 📣 en bas de l'écran.</p>
+    <div id="ac-prev" style="text-align:center; margin-bottom:12px;">${a.image_url ? `<img src="${esc(abs(a.image_url))}" style="max-width:100%; max-height:340px; border-radius:10px;">` : '<div class="muted">Aucune image pour l\'instant.</div>'}</div>
+    <label class="btn grow" style="display:flex; justify-content:center; cursor:pointer; margin-bottom:14px;">🖼 ${a.image_url ? 'Changer l\'image' : 'Choisir une image'}<input type="file" id="ac-file" accept="image/*" hidden></label>
+    <div class="field"><label class="row" style="justify-content:flex-start; gap:10px; cursor:pointer;"><input type="checkbox" id="ac-on" ${a.active ? 'checked' : ''} style="width:auto;"> Afficher sur le site</label></div>
+    <div class="field"><label>Titre (bouton 📣 en bas de l'écran)</label><input id="ac-titre" value="${esc(a.titre || '')}" placeholder="ex : Promo de fin d'année"></div>
+    <div class="field"><label>Texte du bouton sous l'image (vide = pas de bouton)</label><input id="ac-btn" value="${esc(a.bouton || '')}" placeholder="Voir le catalogue"></div>
+    <div class="field"><label>Afficher jusqu'au (inclus, vide = sans fin)</label><input id="ac-fin" type="date" value="${esc(a.fin || '')}"></div>
+    <div class="actions"><button class="btn ghost" onclick="closeSheet()">Annuler</button><button class="btn primary grow" id="ac-ok">Enregistrer</button></div>`);
+  $('ac-file').addEventListener('change', async (e) => {
+    const f = e.target.files && e.target.files[0]; if(!f) return;
+    try{ blob = await shrinkImage(f, 1800); $('ac-prev').innerHTML = '<img src="' + URL.createObjectURL(blob) + '" style="max-width:100%; max-height:340px; border-radius:10px;">'; $('ac-on').checked = true; }
+    catch(err){ toast('Image illisible, essaie une autre (JPEG ou PNG)', true); }
+  });
+  $('ac-ok').addEventListener('click', async () => {
+    const row = { id: 1, active: $('ac-on').checked, titre: $('ac-titre').value.trim() || null, bouton: $('ac-btn').value.trim() || null, fin: $('ac-fin').value || null, image_url: a.image_url, updated_at: new Date().toISOString() };
+    if(row.active && !blob && !row.image_url){ toast('Choisis d\'abord une image', true); return; }
+    $('ac-ok').disabled = true; $('ac-ok').textContent = 'Envoi…';
+    if(blob){
+      const path = 'actualite-' + Date.now() + '.jpg';
+      const up = await sb.storage.from('produits').upload(path, blob, { contentType: 'image/jpeg', upsert: true, cacheControl: '31536000' });
+      if(up.error){ $('ac-ok').disabled = false; $('ac-ok').textContent = 'Enregistrer'; toast('Envoi impossible : ' + errTxt(up.error.message), true); return; }
+      row.image_url = sb.storage.from('produits').getPublicUrl(path).data.publicUrl;
+    }
+    const { error: e2 } = await sb.from('actualite').upsert(row, { onConflict: 'id' });
+    if(e2){ $('ac-ok').disabled = false; $('ac-ok').textContent = 'Enregistrer'; toast('Erreur : ' + errTxt(e2.message), true); return; }
+    if(blob && a.image_url){ const m = /\/produits\/(actualite-.+)$/.exec(a.image_url); if(m) sb.storage.from('produits').remove([decodeURIComponent(m[1])]).catch(() => {}); }
+    closeSheet(); toast(row.active ? 'Actualité en ligne ✓' : 'Actualité masquée');
+  });
+});
+
+/* ---------- ↕️ ordre du catalogue (site + menu) ---------- */
+$('edit-order').addEventListener('click', async () => {
+  await loadSheets();
+  const ids = [...new Set([...Object.keys(sheets), ...products.map(p => p.id)])];
+  let list = ids.map(id => { const r = sheets[id] || {}, p = products.find(x => x.id === id) || {};
+    return { id, nom: r.nom || p.name || pname(id), categorie: r.categorie || (p.category === 'resine' ? 'resine' : 'fleur'),
+             visible: r.visible !== false, nouveau: !!r.nouveau, ordre: r.ordre != null ? Number(r.ordre) : 999 }; })
+    .sort((a, b) => (b.visible - a.visible) || a.ordre - b.ordre || a.nom.localeCompare(b.nom));
+  const draw = () => {
+    $('ord-list').innerHTML = list.map((x, i) => `<div class="ord-row ${x.visible ? '' : 'off'}">
+      <span class="n">${i + 1}</span>
+      <div class="nm"><b>${esc(x.nom)}</b><div class="muted" style="font-size:12px;">${x.categorie === 'resine' ? 'Résine' : 'Fleur'}${x.visible ? '' : ' · masquée'}</div></div>
+      <label class="check" style="margin:0; font-size:12.5px;"><input type="checkbox" data-new="${i}" ${x.nouveau ? 'checked' : ''}> Nouveau</label>
+      <div class="mv"><button type="button" data-up="${i}" ${i === 0 ? 'disabled' : ''} aria-label="Monter">▲</button><button type="button" data-down="${i}" ${i === list.length - 1 ? 'disabled' : ''} aria-label="Descendre">▼</button></div>
+    </div>`).join('');
+  };
+  openSheet(`<h3>↕️ Ordre du catalogue</h3>
+    <p class="muted" style="margin-bottom:12px;">C'est l'ordre « Notre sélection » du site et l'ordre du menu. Monte ou descends chaque variété avec ▲ ▼. « Nouveau » les met en avant dans le tri « Nouveautés » (et ajoute le badge sur le menu).</p>
+    <div class="card" id="ord-list"></div>
+    <div class="actions"><button class="btn ghost" onclick="closeSheet()">Annuler</button><button class="btn primary grow" id="ord-ok">Enregistrer l'ordre</button></div>`);
+  draw();
+  $('ord-list').addEventListener('click', (e) => {
+    const up = e.target.closest('[data-up]'), down = e.target.closest('[data-down]');
+    if(up){ const i = +up.dataset.up; [list[i - 1], list[i]] = [list[i], list[i - 1]]; draw(); }
+    if(down){ const i = +down.dataset.down; [list[i + 1], list[i]] = [list[i], list[i + 1]]; draw(); }
+  });
+  $('ord-list').addEventListener('change', (e) => { const c = e.target.closest('[data-new]'); if(c) list[+c.dataset.new].nouveau = c.checked; });
+  $('ord-ok').addEventListener('click', async () => {
+    $('ord-ok').disabled = true;
+    const rows = list.map((x, i) => ({ product_id: x.id, nom: x.nom, categorie: x.categorie, ordre: (i + 1) * 10, nouveau: x.nouveau, updated_at: new Date().toISOString() }));
+    const { error } = await sb.from('menu_produits').upsert(rows, { onConflict: 'product_id' });
+    if(error){ $('ord-ok').disabled = false; toast('Erreur : ' + errTxt(error.message), true); return; }
+    await loadSheets(); closeSheet(); toast('Ordre enregistré — le site et le menu sont à jour');
+  });
+});
 
 /* ---------- ✨ Studio IA : créer des images au style de la marque (OpenAI, via le serveur) ---------- */
 const IA_STYLES = { smokhouse: '🌿 Style Smok\'House (comptoir sombre, néon)', studio: '⬛ Fond studio noir', nature: '🍃 Ambiance naturelle' };
@@ -1235,6 +1317,7 @@ $('add-client').addEventListener('click', () => {
     <div class="field"><label>Points de départ</label><div class="chips" id="nc-chips">${[0, 10, 20, 50].map((n, i) => `<button type="button" class="chip ${i === 0 ? 'on' : ''}" data-n="${n}">${n}</button>`).join('')}</div>
       <input id="nc-pts" type="number" inputmode="numeric" min="0" value="0"></div>
     <div class="field"><label>🔒 Surnom / note privée (optionnel)</label><input id="nc-alias" placeholder="Surnom (ex : Kevin Brives)" style="margin-bottom:8px;"><input id="nc-note" placeholder="Note (ex : préfère la résine)"></div>
+    <div class="field"><label>👻 Snapchat (optionnel, visible par toi seul)</label><input id="nc-snap" placeholder="pseudo Snap" autocapitalize="off" autocorrect="off"></div>
     <div class="actions"><button class="btn ghost" onclick="closeSheet()">Annuler</button><button class="btn primary grow" id="nc-ok">Créer la carte</button></div>`);
   $('nc-chips').addEventListener('click', (e) => { const ch = e.target.closest('.chip'); if(!ch) return; document.querySelectorAll('#nc-chips .chip').forEach(x => x.classList.toggle('on', x === ch)); $('nc-pts').value = ch.dataset.n; });
   $('nc-ok').addEventListener('click', async () => {
@@ -1251,9 +1334,9 @@ $('add-client').addEventListener('click', () => {
     const num = data;
     await loadClients();
     const c = clients.find(x => x.member_number === num);
-    const alias = $('nc-alias').value.trim(), note = $('nc-note').value.trim();
-    if(c && (alias || note) && notesReady){
-      const row = { customer_id: c.id, alias: alias || null, note: note || null, updated_at: new Date().toISOString() };
+    const alias = $('nc-alias').value.trim(), note = $('nc-note').value.trim(), snap = cleanSnap($('nc-snap').value);
+    if(c && (alias || note || snap) && notesReady){
+      const row = { customer_id: c.id, alias: alias || null, note: note || null, snap: snap || null, updated_at: new Date().toISOString() };
       const r = await sb.from('client_notes').upsert(row, { onConflict: 'customer_id' }); if(!r.error) clientNotes[c.id] = row;
     }
     closeSheet(); toast('Carte ' + num + ' créée'); renderClients(); pointsSheet(num);
@@ -1291,6 +1374,9 @@ $('fid-rules').addEventListener('click', async () => {
   });
 });
 
+// Snapchat : on garde juste le pseudo (sans @ ni lien)
+function cleanSnap(v){ return String(v || '').trim().replace(/^https?:\/\/(www\.)?snapchat\.com\/(add\/)?/i, '').replace(/^@/, '').replace(/[/?#].*$/, '').trim(); }
+function snapLink(u){ return 'https://www.snapchat.com/add/' + encodeURIComponent(u); }
 // Surnoms et notes privées (table à part, invisible pour les clients)
 let clientNotes = {}, notesReady = false;
 async function loadClientNotes(){
@@ -1312,9 +1398,9 @@ async function loadClients(){
 function renderClients(){
   const q = $('client-search').value.trim().toLowerCase();
   const list = clients.filter(c => { const n = clientNotes[c.id] || {};
-    return !q || [c.name, c.member_number, c.email, c.phone, n.alias, n.note].some(v => String(v || '').toLowerCase().includes(q)); });
+    return !q || [c.name, c.member_number, c.email, c.phone, n.alias, n.note, n.snap].some(v => String(v || '').toLowerCase().includes(q)); });
   $('client-list').innerHTML = list.map(c => { const n = clientNotes[c.id] || {}; return `<div class="client">
-      <div style="min-width:0;"><div style="font-weight:600;">${esc(clientLabel(c.id, c.name || '—'))}</div><div class="mono muted">${esc(c.member_number)}${c.is_manual ? ' · <span class="tag" style="margin:0;">Carte boutique</span>' : ''}</div>
+      <div style="min-width:0;"><div style="font-weight:600;">${esc(clientLabel(c.id, c.name || '—'))}</div><div class="mono muted">${esc(c.member_number)}${c.is_manual ? ' · <span class="tag" style="margin:0;">Carte boutique</span>' : ''}${c.phone ? ' · 📞' : ''}${n.snap ? ' · 👻' : ''}</div>
         ${n.note ? `<div class="muted" style="font-size:12.5px; margin-top:2px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">📝 ${esc(n.note)}</div>` : ''}</div>
       <div class="row" style="flex:none;"><b class="mono" style="color:var(--moss); white-space:nowrap;">${c.points} pts</b><button class="btn" data-member="${esc(c.member_number)}">Ouvrir</button></div>
     </div>`; }).join('') || '<div class="muted">Aucun client trouvé.</div>';
@@ -1326,14 +1412,15 @@ function pointsSheet(member){
   const c = clients.find(x => x.member_number === member);
   const n = (c && clientNotes[c.id]) || {};
   openSheet(`<h3>${esc(c ? clientLabel(c.id, c.name) : member)}</h3>
-    <p class="muted" style="margin-bottom:14px;">${esc(member)}${c && c.email ? ' · ' + esc(c.email) : ''}${c && c.phone ? ' · <a href="tel:' + esc(c.phone) + '" style="color:var(--moss);">' + esc(c.phone) + '</a>' : ''}${c && c.is_manual ? ' · carte boutique (sans compte en ligne)' : ''} · solde <b style="color:var(--moss);">${c ? c.points : '?'} pts</b></p>
+    <p class="muted" style="margin-bottom:14px;">${esc(member)}${c && c.email ? ' · ' + esc(c.email) : ''}${c && c.phone ? ' · <a href="tel:' + esc(c.phone) + '" style="color:var(--moss);">' + esc(c.phone) + '</a>' : ''}${n.snap ? ' · 👻 <a href="' + snapLink(n.snap) + '" target="_blank" rel="noopener" style="color:var(--moss);">' + esc(n.snap) + '</a>' : ''}${c && c.is_manual ? ' · carte boutique (sans compte en ligne)' : ''} · solde <b style="color:var(--moss);">${c ? c.points : '?'} pts</b></p>
     ${c ? `<div class="card" style="margin-bottom:16px;">
       <div class="field"><label>🔒 Surnom (visible par toi seul)</label><input id="cn-alias" value="${esc(n.alias || '')}" placeholder="ex : Kevin (Brives), Kevin grand"></div>
       <div class="field"><label>🔒 Note privée</label><textarea id="cn-note" rows="3" placeholder="ex : préfère la résine, livrer après 18h, code porte 1234">${esc(n.note || '')}</textarea></div>
-      <button class="btn" style="width:100%;" id="cn-ok">Enregistrer la note</button></div>` : ''}
-    ${c && c.is_manual ? `<details class="card" style="margin-bottom:16px;"><summary style="cursor:pointer;">Modifier nom, email, téléphone</summary>
-      <div class="field" style="margin-top:10px;"><label>Nom</label><input id="mc-nom" value="${esc(c.name || '')}"></div>
-      <div class="field"><label>Email (si le client crée un compte avec, sa carte y est rattachée)</label><input id="mc-mail" type="email" value="${esc(c.email || '')}"></div>
+      <div class="field"><label>👻 Snapchat (au cas où tu perds son numéro)</label><input id="cn-snap" value="${esc(n.snap || '')}" placeholder="pseudo Snap" autocapitalize="off" autocorrect="off"></div>
+      <button class="btn" style="width:100%;" id="cn-ok">Enregistrer</button></div>` : ''}
+    ${c ? `<details class="card" style="margin-bottom:16px;"><summary style="cursor:pointer;">Modifier nom${c.is_manual ? ', email' : ''}, téléphone (pour les factures)</summary>
+      <div class="field" style="margin-top:10px;"><label>Prénom et nom</label><input id="mc-nom" value="${esc(c.name || '')}"></div>
+      ${c.is_manual ? `<div class="field"><label>Email (si le client crée un compte avec, sa carte y est rattachée)</label><input id="mc-mail" type="email" value="${esc(c.email || '')}"></div>` : `<p class="muted" style="margin:-4px 0 12px;">Compte en ligne : l'email est celui de sa connexion, lui seul peut le changer.</p>`}
       <div class="field"><label>Téléphone</label><input id="mc-tel" type="tel" value="${esc(c.phone || '')}"></div>
       <button class="btn" style="width:100%;" id="mc-ok">Enregistrer</button></details>` : ''}
     <div class="field"><label>Ajouter des points (ex : 1 pt par € dépensé)</label>
@@ -1344,16 +1431,16 @@ function pointsSheet(member){
       <select id="pt-rm"><option value="50">50 pts — Accessoires offerts</option><option value="100">100 pts — 2g offerts (dès 20 €)</option><option value="150">150 pts — 4g fleur / 3g résine (dès 30 €)</option></select></div>
     <button class="btn danger" style="width:100%;" id="pt-rm-ok">Retirer les points</button>`);
   if($('mc-ok')) $('mc-ok').addEventListener('click', async () => {
-    const { error } = await sb.rpc('admin_modifier_client', { p_member: c.member_number, p_nom: $('mc-nom').value.trim(), p_email: $('mc-mail').value.trim(), p_tel: $('mc-tel').value.trim() });
+    const { error } = await sb.rpc('admin_modifier_client', { p_member: c.member_number, p_nom: $('mc-nom').value.trim(), p_email: $('mc-mail') ? $('mc-mail').value.trim() : null, p_tel: $('mc-tel').value.trim() });
     if(error){ toast(/EMAIL_EXISTE/.test(error.message || '') ? 'Cet email est déjà utilisé par un autre client' : /NOM/.test(error.message || '') ? 'Nom obligatoire' : 'Erreur, réessaie', true); return; }
     closeSheet(); toast('Client modifié'); await loadClients(); pointsSheet(c.member_number);
   });
   if($('cn-ok')) $('cn-ok').addEventListener('click', async () => {
     if(!notesReady){ toast('Lance d\'abord client-notes-setup.sql dans Supabase', true); return; }
-    const row = { customer_id: c.id, alias: $('cn-alias').value.trim() || null, note: $('cn-note').value.trim() || null, updated_at: new Date().toISOString() };
+    const row = { customer_id: c.id, alias: $('cn-alias').value.trim() || null, note: $('cn-note').value.trim() || null, snap: cleanSnap($('cn-snap').value) || null, updated_at: new Date().toISOString() };
     const { error } = await sb.from('client_notes').upsert(row, { onConflict: 'customer_id' });
-    if(error){ toast('Erreur, réessaie', true); console.error(error); return; }
-    clientNotes[c.id] = row; closeSheet(); toast('Note enregistrée'); renderClients(); renderOrders();
+    if(error){ toast(/snap/.test(error.message || '') ? 'Lance d\'abord fiche-client-setup.sql dans Supabase' : 'Erreur, réessaie', true); console.error(error); return; }
+    clientNotes[c.id] = row; closeSheet(); toast('Fiche enregistrée'); renderClients(); renderOrders();
   });
   $('add-chips').addEventListener('click', (e) => { const ch = e.target.closest('.chip'); if(ch) $('pt-add').value = ch.dataset.n; });
   $('pt-add-ok').addEventListener('click', async () => {
