@@ -139,6 +139,17 @@
     transition:opacity .5s ease, visibility .5s ease;
   }
   #gate.hidden{opacity:0; visibility:hidden; pointer-events:none;}
+  /* Actualité (affiche à l'arrivée) */
+  #actu{position:fixed; inset:0; z-index:9998; background:rgba(5,5,4,.88); backdrop-filter:blur(6px); -webkit-backdrop-filter:blur(6px);
+    display:flex; align-items:center; justify-content:center; padding:16px; opacity:0; visibility:hidden; transition:opacity .3s, visibility .3s;}
+  #actu.open{opacity:1; visibility:visible;}
+  #actu .actu-box{position:relative; display:flex; flex-direction:column; align-items:center; gap:12px; max-width:min(460px,100%); max-height:100%;}
+  #actu .actu-tag{font-size:11px; letter-spacing:.22em; text-transform:uppercase; color:#d9b56a;}
+  #actu img{display:block; max-width:100%; max-height:calc(100vh - 150px); max-height:calc(100dvh - 150px); width:auto; height:auto; border-radius:14px; box-shadow:0 20px 60px rgba(0,0,0,.6); border:1px solid rgba(217,181,106,.35);}
+  #actu .actu-go{width:100%; display:flex; justify-content:center; text-align:center;}
+  #actu .actu-x{position:absolute; top:22px; right:-6px; width:38px; height:38px; border-radius:50%; border:1px solid rgba(255,255,255,.25); background:rgba(0,0,0,.65); color:#fff; font-size:22px; line-height:1; cursor:pointer;}
+  #actu-pill{position:fixed; left:14px; bottom:14px; z-index:90; display:none; border:1px solid rgba(217,181,106,.5); background:rgba(12,12,10,.9); color:#f1dca6; border-radius:999px; padding:9px 14px; font-size:13px; cursor:pointer;}
+  #actu-pill.show{display:block;}
   #gate h2{color:var(--fg); font-size:clamp(24px,4vw,34px); max-width:560px; margin-bottom:14px;}
   #gate p{color:var(--fg-soft); max-width:480px; margin-bottom:28px; font-size:14px;}
   .gate-btns{display:flex; gap:14px;}
@@ -708,6 +719,16 @@
   .mode-intro{border-left-color:var(--gold);}
   .order-card{border-radius:14px;}
   #gate h2{font-family:'Playfair Display',serif;}
+  /* tri / filtre du catalogue */
+  .cat-tools{display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap; margin:-18px 0 22px;}
+  .cat-filter{display:flex; gap:8px; flex-wrap:wrap;}
+  .cf{border:1px solid var(--line-gold); background:transparent; color:var(--fg); border-radius:24px; padding:9px 18px; font:inherit; font-size:14.5px; cursor:pointer;}
+  .cf.on{border:2px solid var(--moss); background:rgba(19,164,88,.22); box-shadow:0 0 14px rgba(47,224,127,.35);}
+  .cat-sort{display:flex; align-items:center; gap:8px; color:var(--fg-soft); font-size:14px;}
+  .cat-sort select{background:var(--surface); color:var(--fg); border:1px solid var(--line-gold); border-radius:20px; padding:8px 14px; font:inherit; font-size:14px;}
+  .cat-empty{color:var(--fg-soft); margin-bottom:16px;}
+  .card.cat-hide{display:none !important;}
+  @media (max-width:560px){ .cat-tools{margin-top:-10px;} .cat-sort{width:100%;} .cat-sort select{flex:1;} }
   /* promos */
   .promo-line{display:flex; flex-direction:column; gap:4px; border:1.5px dashed rgba(47,224,127,.55); border-radius:12px; padding:8px 12px; color:var(--moss); font-weight:600; font-size:14px; box-shadow:0 0 12px rgba(47,224,127,.15);}
   .promo-line small{color:var(--fg-soft); font-weight:400;}
@@ -763,6 +784,15 @@
 </svg>
 
   <!-- Age gate -->
+  <div id="actu" role="dialog" aria-modal="true" aria-label="Actualité">
+    <div class="actu-box">
+      <span class="actu-tag">Actualité</span>
+      <button type="button" class="actu-x" id="actu-x" aria-label="Fermer">×</button>
+      <img id="actu-img" alt="">
+      <a href="#catalogue" class="btn btn-primary actu-go" id="actu-go">Voir le catalogue</a>
+    </div>
+  </div>
+  <button type="button" id="actu-pill">📣 <span id="actu-pill-txt">Actualité</span></button>
   <div id="gate">
     <span class="eyebrow" style="color:#9A967F;">Smok'house</span>
     <h2>Ce site présente des produits à base de CBD, réservés aux personnes majeures.</h2>
@@ -885,6 +915,23 @@
         <p class="section-note">Chaque produit est relié à son certificat d'analyse — consultable dans la zone Analyses ci-dessous.</p>
       </div>
 
+      <div class="cat-tools" id="cat-tools">
+        <div class="cat-filter" role="group" aria-label="Filtrer">
+          <button type="button" class="cf on" data-f="all">Tout</button>
+          <button type="button" class="cf" data-f="fleur">🌿 Fleurs</button>
+          <button type="button" class="cf" data-f="resine">🟤 Résines</button>
+        </div>
+        <label class="cat-sort">Trier
+          <select id="cat-sort">
+            <option value="ordre">Notre sélection</option>
+            <option value="new">Nouveautés</option>
+            <option value="fort">Plus puissant d'abord</option>
+            <option value="doux">Plus doux d'abord</option>
+            <option value="prix">Prix le plus bas</option>
+          </select>
+        </label>
+      </div>
+      <p class="cat-empty" id="cat-empty" hidden>Aucun produit dans cette catégorie pour le moment.</p>
       <div class="grid-products">
         <div class="card reveal">
           <div class="pc-ph" style="background-image:url('premium/fleur-2.jpg')"><span class="pc-tag">THV 40 %</span></div>
@@ -1231,6 +1278,10 @@
             <label for="acc-name">Prénom</label>
             <input id="acc-name" type="text" placeholder="Ton prénom">
           </div>
+          <div class="field" id="field-phone">
+            <label for="acc-phone">Téléphone <span style="opacity:.6;">(optionnel)</span></label>
+            <input id="acc-phone" type="tel" autocomplete="tel" placeholder="06 XX XX XX XX">
+          </div>
           <div class="field">
             <label for="acc-email">E-mail</label>
             <input id="acc-email" type="email" required placeholder="toi@exemple.fr">
@@ -1273,6 +1324,15 @@
             <h3>Récompenses achetées</h3>
             <div id="redemptions-list"></div>
           </div>
+
+          <form class="redemptions-history reveal" id="infos-block" style="display:flex; flex-direction:column; gap:12px;">
+            <h3 style="margin-bottom:0;">Mes infos</h3>
+            <p style="font-size:13px; opacity:.7; margin:0;">Utilisées pour tes factures et pour te joindre à la livraison.</p>
+            <div class="field"><label for="inf-name">Prénom et nom</label><input id="inf-name" type="text" required autocomplete="name" placeholder="ex : Kevin Martin"></div>
+            <div class="field"><label for="inf-phone">Téléphone</label><input id="inf-phone" type="tel" autocomplete="tel" placeholder="06 XX XX XX XX"></div>
+            <button type="submit" class="btn btn-dark" style="width:fit-content;">Enregistrer</button>
+            <span class="form-msg" id="inf-msg"></span>
+          </form>
           </div>
 
           <div class="loyalty-actions reveal">
@@ -1515,8 +1575,50 @@
   // Age gate (in-memory only, resets on reload — intentional, no persistent storage used)
   var gate = document.getElementById('gate');
   var IS_APP = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+  // ---------- Actualité : affiche montrée à l'arrivée (réglée dans l'admin) ----------
+  var ACTU = null, actuSeen = false;
+  function openActu(){
+    if(!ACTU) return;
+    document.getElementById('actu').classList.add('open');
+    document.getElementById('actu-pill').classList.remove('show');
+  }
+  function closeActu(){
+    document.getElementById('actu').classList.remove('open');
+    if(ACTU) document.getElementById('actu-pill').classList.add('show');
+  }
+  function maybeShowActu(){
+    if(!ACTU || actuSeen || !gate.classList.contains('hidden')) return;
+    actuSeen = true;
+    var seen = null; try{ seen = sessionStorage.getItem('sh_actu_vue'); }catch(e){}
+    var key = ACTU.image_url + '|' + ACTU.updated_at;
+    if(seen === key){ document.getElementById('actu-pill').classList.add('show'); return; }
+    try{ sessionStorage.setItem('sh_actu_vue', key); }catch(e){}
+    openActu();
+  }
+  document.getElementById('actu-x').addEventListener('click', closeActu);
+  document.getElementById('actu-go').addEventListener('click', closeActu);
+  document.getElementById('actu').addEventListener('click', function(e){ if(e.target === this) closeActu(); });
+  document.getElementById('actu-pill').addEventListener('click', openActu);
+  document.addEventListener('keydown', function(e){ if(e.key === 'Escape') closeActu(); });
+  fetch('https://qtagbmjzzmwxiptkgjmn.supabase.co/rest/v1/actualite?id=eq.1&select=*', { headers: { apikey: 'sb_publishable_UF_VzwObkRhDspRMyzRlRw_ThcJT-zQ' } })
+    .then(function(r){ return r.ok ? r.json() : []; })
+    .then(function(rows){
+      var a = rows && rows[0];
+      if(!a || !a.active || !a.image_url) return;
+      var today = new Date(); var d = today.getFullYear() + '-' + String(today.getMonth() + 1).padStart(2, '0') + '-' + String(today.getDate()).padStart(2, '0');
+      if(a.fin && d > a.fin) return;
+      ACTU = a;
+      var img = document.getElementById('actu-img');
+      img.src = a.image_url; img.alt = a.titre || 'Actualité Smok\'house';
+      document.getElementById('actu-pill-txt').textContent = a.titre || 'Actualité';
+      var go = document.getElementById('actu-go');
+      if(a.bouton) go.textContent = a.bouton; else go.style.display = 'none';
+      img.onload = maybeShowActu;
+    }).catch(function(){});
+
   document.getElementById('gate-yes').addEventListener('click', function(){
     gate.classList.add('hidden');
+    setTimeout(maybeShowActu, 350);
     if(IS_APP){ try{ localStorage.setItem('sh_age_ok', String(Date.now())); }catch(e){} }
   });
   // Dans l'app installée, on ne redemande pas l'âge à chaque ouverture (30 jours)
@@ -1594,6 +1696,7 @@
   var currentMemberNumber = '';
   var currentUserId = null;
   var currentUserName = '';
+  var currentUserPhone = '';
 
   function updateRewardButtons(){
     document.querySelectorAll('.reward-btn').forEach(function(btn){
@@ -1652,6 +1755,9 @@
       var {data, error} = await sb.from('profiles').select('*').eq('id', userId).single();
       if(error) throw error;
       renderCard({name:data.name, memberNumber:data.member_number, points:data.points});
+      currentUserPhone = data.phone || '';
+      document.getElementById('inf-name').value = data.name || '';
+      document.getElementById('inf-phone').value = currentUserPhone;
       // L'ancien panneau admin est remplacé par l'app /admin (plus sûre)
       document.getElementById('admin-panel').style.display = 'none';
       if(data.is_admin){
@@ -1712,9 +1818,26 @@
     authMode = authMode === 'signup' ? 'login' : 'signup';
     document.getElementById('field-name').style.display = authMode === 'signup' ? 'block' : 'none';
     document.getElementById('acc-name').required = authMode === 'signup';
+    document.getElementById('field-phone').style.display = authMode === 'signup' ? 'block' : 'none';
     document.getElementById('auth-submit-btn').textContent = authMode === 'signup' ? 'Créer ma carte de fidélité' : 'Se connecter';
     this.textContent = authMode === 'signup' ? 'Déjà un compte ? Se connecter' : 'Pas de compte ? Créer un compte';
     document.getElementById('auth-msg').textContent = '';
+  });
+
+  document.getElementById('infos-block').addEventListener('submit', async function(e){
+    e.preventDefault();
+    var msg = document.getElementById('inf-msg');
+    var name = document.getElementById('inf-name').value.trim();
+    var phone = document.getElementById('inf-phone').value.trim();
+    if(!name){ msg.textContent = 'Indique ton prénom.'; return; }
+    if(phone && phone.replace(/[^0-9]/g, '').length < 9){ msg.textContent = 'Numéro de téléphone invalide.'; return; }
+    if(!sb || !currentUserId){ msg.textContent = 'Connecte-toi d\'abord.'; return; }
+    msg.textContent = 'Enregistrement…';
+    var r = await sb.from('profiles').update({ name: name, phone: phone || null }).eq('id', currentUserId);
+    if(r.error){ msg.textContent = 'Erreur, réessaie.'; console.error(r.error); return; }
+    currentUserPhone = phone;
+    renderCard({ name: name, memberNumber: currentMemberNumber, points: currentPoints });
+    msg.textContent = 'C\'est enregistré ✓';
   });
 
   document.getElementById('onboarding-form').addEventListener('submit', async function(e){
@@ -1734,7 +1857,7 @@
           return;
         }
         var {error: insertError} = await sb.from('profiles').insert({
-          id: data.user.id, email:email, name:name, member_number: genMemberNumber(), points:0
+          id: data.user.id, email:email, name:name, phone: document.getElementById('acc-phone').value.trim() || null, member_number: genMemberNumber(), points:0
         });
         if(insertError) throw insertError;
         await loadProfile(data.user.id);
@@ -2154,6 +2277,7 @@
     document.getElementById('cart-checkout').style.display = 'block';
     this.style.display = 'none';
     if(currentUserName){ document.getElementById('co-name').value = currentUserName; }
+    if(currentUserPhone && !document.getElementById('co-phone').value){ document.getElementById('co-phone').value = currentUserPhone; }
     renderRewardChoices();
   });
 
@@ -2351,6 +2475,7 @@
       if(r[3] && !r[3].error) PROMOS = r[3].data || [];
       if(!r[1].error) applySheets(r[1].data);
       showPromoBadges();
+      sortCatalogue();
       if(!r[0].error) applyExp(r[0].data);
       if(r[2] && !r[2].error) renderMenuDuJour(r[2].data);
     }catch(e){ console.warn('Config boutique indisponible', e); }
@@ -2371,6 +2496,48 @@
   })();
 
   // ----- Promos visibles sur les cartes produits -----
+  // ----- Ordre du catalogue (choisi dans l'admin) + tri et filtre pour le client -----
+  var CAT = { f: 'all', sort: 'ordre' };
+  function cardInfo(card){
+    var btn = card.querySelector('.cart-add-btn[data-product]'); var pid = btn ? btn.dataset.product : '';
+    var r = SHOP.sheets[pid] || {};
+    var cat = r.categorie || (/résine/i.test((card.querySelector('.card-tag') || {}).textContent || '') ? 'resine' : 'fleur');
+    var nums = [r.thv_pct, r.cbd_pct].map(Number).filter(function(x){ return x > 0; });
+    var m = /(\d+(?:[.,]\d+)?)\s*%/.exec(r.taux || ((card.querySelector('.pc-tag') || card.querySelector('.thv-stat') || {}).textContent || ''));
+    if(m) nums.push(parseFloat(m[1].replace(',', '.')));
+    var t = PRODUCTS[pid] && PRODUCTS[pid].tiers;
+    return { pid: pid, cat: cat, ordre: r.ordre != null ? Number(r.ordre) : 999, puissance: nums.length ? Math.max.apply(null, nums) : 0,
+             nouveau: !!r.nouveau, ajout: r.created_at ? Date.parse(r.created_at) : 0,
+             prix: t && t.length ? Math.min.apply(null, t.map(function(x){ return x[1]; })) : 999 };
+  }
+  function sortCatalogue(){
+    var grid = document.querySelector('.grid-products'); if(!grid) return;
+    var cards = [].slice.call(grid.querySelectorAll(':scope > .card'));
+    var info = new Map(cards.map(function(c, i){ var x = cardInfo(c); x.i = i; return [c, x]; }));
+    var by = {
+      ordre: function(a, b){ return a.ordre - b.ordre || a.i - b.i; },
+      'new': function(a, b){ return (b.nouveau - a.nouveau) || (b.ajout - a.ajout) || a.ordre - b.ordre; },
+      fort: function(a, b){ return b.puissance - a.puissance || a.ordre - b.ordre; },
+      doux: function(a, b){ return a.puissance - b.puissance || a.ordre - b.ordre; },
+      prix: function(a, b){ return a.prix - b.prix || a.ordre - b.ordre; }
+    }[CAT.sort] || function(){ return 0; };
+    cards.sort(function(a, b){ return by(info.get(a), info.get(b)); }).forEach(function(c){ grid.appendChild(c); });
+    var shown = 0;
+    cards.forEach(function(c){
+      var hide = CAT.f !== 'all' && info.get(c).cat !== CAT.f;
+      c.classList.toggle('cat-hide', hide);
+      if(!hide && c.style.display !== 'none') shown++;
+    });
+    document.getElementById('cat-empty').hidden = shown > 0;
+  }
+  document.getElementById('cat-tools').addEventListener('click', function(e){
+    var b = e.target.closest('.cf'); if(!b) return;
+    CAT.f = b.dataset.f;
+    document.querySelectorAll('#cat-tools .cf').forEach(function(x){ x.classList.toggle('on', x === b); });
+    sortCatalogue();
+  });
+  document.getElementById('cat-sort').addEventListener('change', function(){ CAT.sort = this.value; sortCatalogue(); });
+
   function showPromoBadges(){
     document.querySelectorAll('.cart-add-btn[data-product]').forEach(function(btn){
       var pid = btn.dataset.product, card = btn.closest('.card'); if(!card) return;

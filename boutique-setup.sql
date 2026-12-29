@@ -68,7 +68,8 @@ alter table public.menu_produits add column if not exists cbg_pct       numeric(
 alter table public.menu_produits add column if not exists coa_url       text;            -- lien du certificat d'analyse
 alter table public.menu_produits add column if not exists poids_options jsonb;           -- grammages proposés, ex [1,3,5,10]
 alter table public.menu_produits add column if not exists expediable    boolean not null default true;
-alter table public.menu_produits add column if not exists prix_paliers  jsonb;           -- [[1,9],[3,8.5],[5,8],[50,7]] = à partir de X g → Y €/g
+alter table public.menu_produits add column if not exists prix_paliers  jsonb;
+alter table public.menu_produits add column if not exists created_at    timestamptz not null default now();  -- date d'ajout (tri « Nouveautés »)           -- [[1,9],[3,8.5],[5,8],[50,7]] = à partir de X g → Y €/g
 
 insert into public.menu_produits (product_id, nom, categorie, taux, ordre) values
   ('superlemonhaze', 'SuperLemon Haze', 'fleur',  'THV 40 %', 10),
